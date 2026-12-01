@@ -100,11 +100,23 @@ function subtractInventoryItemAmount(_ ,data)
 end
 
 function removeInventoryItem(_, data)
-  local ind = findInventoryItem(data.name, data.group)
-  if ind then
-    table.remove(self.irden.inventory, ind)
-    loadInventory()
-  end
+  irdenUtils.confirm(
+    "Подтверждение удаления",
+    "",
+    "Вы уверены?",
+    "Удалить",
+    "Отмена",
+    function(confirmed)
+      if confirmed then
+        local ind = findInventoryItem(data.name, data.group)
+        if ind then
+          table.remove(self.irden.inventory, ind)
+          loadInventory()
+        end
+      end
+    end,
+    self.confirmationLayout
+  )
 end
 
 function findInventoryItem(name, group)

@@ -353,21 +353,6 @@ function loadAttacks()
   end
 end
 
-local function confirm(title, subtitle, message, okCaption, cancelCaption, callback)
-  promises:add(
-    player.confirm({
-      title = title or "Подтверждение",
-      subtitle = subtitle,
-      sourceEntityId = player.id(),
-      okCaption = okCaption or "Да",
-      cancelCaption = cancelCaption or "Нет",
-      paneLayout = self.confirmationLayout,
-      message = message
-    }),
-    callback
-  )
-end
-
 function deleteAttack(_, data)
   local attackTypeMap = {
     melee = {
@@ -384,7 +369,7 @@ function deleteAttack(_, data)
     }
   }
 
-  confirm(
+  irdenUtils.confirm(
     "Подтверждение удаления",
     "",
     "Вы уверены?",
@@ -618,7 +603,7 @@ function deleteBonus(_, data)
     return
   end
 
-  confirm(
+  irdenUtils.confirm(
     "Подтверждение удаления",
     "",
     "Вы уверены?",
@@ -1103,20 +1088,19 @@ function sendAttacks()
   handleSpecificCases(self.specificCase.btnName, self.specificCase.data)
 
   if self.irden.fightName and player.hasActiveQuest("irdeninitiative") then
-    promises:add(
-      player.confirm({
-        title = self.irden.fightName,
-        --subtitle = "Передать ход",
-        sourceEntityId = player.id(),
-        okCaption = "Да",
-        cancelCaption = "Нет",
-        paneLayout = self.confirmationLayout,
-        message = "Передать ход?"
-      }), function (result)
+    irdenUtils.confirm(
+      self.irden.fightName,
+      nil,
+      "Передать ход?",
+      "Да",
+      "Нет",
+      function (result)
         if result then
           nextTurn()
         end
-      end)
+      end,
+      self.confirmationLayout
+    )
   end
 
   widget.setVisible("lytWhoAttack", false)
@@ -1189,19 +1173,19 @@ function handleSpecificCases(btnName, data)
       self.irden.bonusGroups["Общие"].bonuses[rangedPiercingDebuff].ready = true
     end
   elseif data.type == "melee" and data.attackBonus then
-    confirm(self.irden.fightName, _, "Запарировано?", _, _, function(result) 
+    irdenUtils.confirm(self.irden.fightName, _, "Запарировано?", _, _, function(result)
       if result then
         enableBonus("Противник", "Парирование")
       end
     end)
   elseif btnName == "btnMeleeDodge" then
-    confirm(self.irden.fightName, _, "Уклонился?", _, _, function(result) 
+    irdenUtils.confirm(self.irden.fightName, _, "Уклонился?", _, _, function(result)
       if result then
         enableBonus("Общие", "Успешное уклонение")
       end
     end)
   elseif data.type == "magic" and data.attackBonus then
-    confirm(self.irden.fightName, _, "Успешное контрзаклинание?", _, _, function(result) 
+    irdenUtils.confirm(self.irden.fightName, _, "Успешное контрзаклинание?", _, _, function(result)
       if result then
         enableBonus("Противник", "Контрзаклинание")
       end

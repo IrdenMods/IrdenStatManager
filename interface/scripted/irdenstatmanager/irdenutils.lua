@@ -1,4 +1,21 @@
+require "/scripts/messageutil.lua"
+
 irdenUtils = {}
+
+function irdenUtils.confirm(title, subtitle, message, okCaption, cancelCaption, callback, paneLayout)
+  promises:add(
+    player.confirm({
+      title = title or "Подтверждение",
+      subtitle = subtitle,
+      sourceEntityId = player.id(),
+      okCaption = okCaption or "Да",
+      cancelCaption = cancelCaption or "Нет",
+      paneLayout = paneLayout or "/interface/scripted/collections/collectionsgui.config:confirmationPaneLayout",
+      message = message
+    }),
+    callback
+  )
+end
 
 function irdenUtils.loadIrden()
   local irden = player.getProperty("irden") or {
