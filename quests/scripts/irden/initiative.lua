@@ -134,8 +134,6 @@ local function createObjectiveList(data, queue, playersInFight, currentPlayerInd
         table.insert(objectiveList, {object, true})
     end
 
-    sb.logInfo(sb.printJson(objectiveList, 1))
-
     return objectiveList
 end
 
@@ -146,6 +144,16 @@ local function updateProgress(queueSize, currentPlayerIndex)
     end
 
     quest.setProgress(1 - currentPlayerIndex / queueSize)
+end
+
+local function updateCurrentPlayerIndicator()
+    local shouldShow = self.currentPlayerUuidTurn ~= nil
+            and player.getProperty("toShowCurrentPlayerIndicator", true)
+
+    if shouldShow ~= self.currentPlayerIndicatorEnabled then
+        self.currentPlayerIndicatorEnabled = shouldShow
+        quest.setIndicators(shouldShow and { CURRENT_TURN_PARAMETER } or {})
+    end
 end
 
 local function showWaitingState()
@@ -184,15 +192,16 @@ local function ensureFight(data)
 
     self.snapshotVersion = data.snapshotVersion
 
+    self.currentPlayerUuidTurn = currentPlayer and currentPlayerUuid or nil
     if currentPlayer then
         quest.setParameter(CURRENT_TURN_PARAMETER, {
             type = "entity",
             uniqueId = currentPlayerUuid
         })
-        quest.setIndicators({ CURRENT_TURN_PARAMETER })
-    else
-        quest.setIndicators({})
     end
+
+    self.currentPlayerIndicatorEnabled = nil
+    updateCurrentPlayerIndicator()
 
     quest.setObjectiveList(
             createObjectiveList(data, queue, playersInFight, currentPlayerIndex)
@@ -238,4 +247,5 @@ end
 
 function update()
     promises:update()
+    updateCurrentPlayerIndicator()
 end
