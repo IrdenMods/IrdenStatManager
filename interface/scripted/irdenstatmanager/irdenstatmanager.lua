@@ -837,7 +837,7 @@ end
 function showAddAttackLayout(_, data)
   populateAttackEffects()
   changeAttackType(_, {layout = "lytAddNewAttack"})
-  widget.setSelectedOption("lytAttacks.lytAddNewAttack.rgAttackType", data)
+  widget.setSelectedOption("lytAttacks.lytAddNewAttack.rgAttackType", data.layoutType)
   widget.setText("lytAttacks.lytAddNewAttack.lblAttackType", widget.getSelectedData("lytAttacks.lytAddNewAttack.rgAttackType").name)
 end
 
