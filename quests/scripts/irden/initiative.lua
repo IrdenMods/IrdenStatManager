@@ -90,6 +90,10 @@ local function createObjectiveList(data, queue, playersInFight, currentPlayerInd
             true
         },
         {
+            "=============================",
+            true
+        },
+        {
             "^white;Очередь:^reset;",
             true
         }
