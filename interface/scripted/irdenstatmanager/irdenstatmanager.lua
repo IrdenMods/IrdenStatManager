@@ -353,6 +353,21 @@ function loadAttacks()
   end
 end
 
+local function confirm(title, subtitle, message, okCaption, cancelCaption, callback)
+  promises:add(
+    player.confirm({
+      title = title or "Подтверждение",
+      subtitle = subtitle,
+      sourceEntityId = player.id(),
+      okCaption = okCaption or "Да",
+      cancelCaption = cancelCaption or "Нет",
+      paneLayout = self.confirmationLayout,
+      message = message
+    }),
+    callback
+  )
+end
+
 function deleteAttack(_, data)
   local attackTypeMap = {
     melee = {
@@ -369,30 +384,43 @@ function deleteAttack(_, data)
     }
   }
 
-  local attackIndex = findIndexAtValue(self.irden.bonusGroups["Кастомные атаки"].bonuses, "tag", data.attackBonus)
-  if attackIndex then
-    table.remove(self.irden.bonusGroups["Кастомные атаки"].bonuses, attackIndex)
-  end
+  confirm(
+    "Подтверждение удаления",
+    "",
+    "Вы уверены?",
+    "Удалить",
+    "Отмена",
+    function(confirmed)
+      if not confirmed then
+        return
+      end
 
-  local damageIndex = findIndexAtValue(self.irden.bonusGroups["Кастомные атаки"].bonuses, "tag", data.damageBonus)
-  if damageIndex then
-    table.remove(self.irden.bonusGroups["Кастомные атаки"].bonuses, damageIndex)
-  end
+      local attackIndex = findIndexAtValue(self.irden.bonusGroups["Кастомные атаки"].bonuses, "tag", data.attackBonus)
+      if attackIndex then
+        table.remove(self.irden.bonusGroups["Кастомные атаки"].bonuses, attackIndex)
+      end
 
-  local aIndx = findIndexAtValue(self.irden.attacks, "desc", data.desc)
-  if aIndx then
-    table.remove(self.irden.attacks, aIndx)
-  end
+      local damageIndex = findIndexAtValue(self.irden.bonusGroups["Кастомные атаки"].bonuses, "tag", data.damageBonus)
+      if damageIndex then
+        table.remove(self.irden.bonusGroups["Кастомные атаки"].bonuses, damageIndex)
+      end
 
-  if #self.irden.attacks == 0 then
-    self.irden.bonusGroups["Кастомные атаки"] = nil
-  end
+      local aIndx = findIndexAtValue(self.irden.attacks, "desc", data.desc)
+      if aIndx then
+        table.remove(self.irden.attacks, aIndx)
+      end
+
+      if #self.irden.attacks == 0 then
+        self.irden.bonusGroups["Кастомные атаки"] = nil
+      end
 
 
-  loadBonuses()
+      loadBonuses()
 
-  widget.removeChild("lytAttacks.lyt" .. attackTypeMap[data.type].layout .. "Attack.saCustomAttack", data.buttonName)
-  widget.removeChild("lytAttacks.lyt" .. attackTypeMap[data.type].layout .. "Attack.saCustomAttack", data.buttonName .. "btn")
+      widget.removeChild("lytAttacks.lyt" .. attackTypeMap[data.type].layout .. "Attack.saCustomAttack", data.buttonName)
+      widget.removeChild("lytAttacks.lyt" .. attackTypeMap[data.type].layout .. "Attack.saCustomAttack", data.buttonName .. "btn")
+    end
+  )
 end
 
 
@@ -577,20 +605,44 @@ end
 
 
 function deleteBonus(_, data)
-  if self.selectedLine then
-    if data.type == "group" then
-      self.irden.bonusGroups[data.name] = nil
-    elseif data.type == "bonus" then
-      local index = findIndexAtValue(self.irden.bonusGroups[data.group].bonuses, "listId", self.selectedLine)
-      if index then
-        table.remove(self.irden.bonusGroups[data.group].bonuses, index)
-      end
-    end
-    loadBonuses()
+  if not self.selectedLine then
+    return
   end
 
- setHealthAndArmor()
- loadStatBonuses()
+  local description
+  if data.type == "group" then
+    description = string.format("группу бонусов «%s» вместе со всеми бонусами в ней", data.name)
+  elseif data.type == "bonus" then
+    description = string.format("бонус «%s» из группы «%s»", data.name, data.group)
+  else
+    return
+  end
+
+  confirm(
+    "Подтверждение удаления",
+    "",
+    "Вы уверены?",
+    "Удалить",
+    "Отмена",
+    function(confirmed)
+      if not confirmed then
+        return
+      end
+
+      if data.type == "group" then
+        self.irden.bonusGroups[data.name] = nil
+      elseif data.type == "bonus" then
+        local index = findIndexAtValue(self.irden.bonusGroups[data.group].bonuses, "name", data.name)
+        if index then
+          table.remove(self.irden.bonusGroups[data.group].bonuses, index)
+        end
+      end
+      loadBonuses()
+
+      setHealthAndArmor()
+      loadStatBonuses()
+    end
+  )
 end
 
 changeBonus = {}
@@ -1116,19 +1168,6 @@ function defense(btnName, data)
 end
 
 function handleSpecificCases(btnName, data)
-
-  local function confirm(title, subtitle, message, okCaption, cancelCaption, callback)
-    promises:add(
-      player.confirm({
-        title = title or "Подтверждение",
-        subtitle = subtitle,
-        sourceEntityId = player.id(),
-        okCaption = okCaption or "Да",
-        cancelCaption = cancelCaption or "Нет",
-        paneLayout = self.confirmationLayout,
-        message = message
-      }), callback)
-  end
 
   local function enableBonus(group, name)
     local bonus = findIndexAtValue(self.irden.bonusGroups[group].bonuses, "name", name)
