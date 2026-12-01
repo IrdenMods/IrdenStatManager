@@ -2,7 +2,7 @@ name: Generate Archive and Create Release
 on:
   push:
     branches:
-      - master
+      - main
     paths:
       - '_metadata'
       - 'CHANGELOG.md'
