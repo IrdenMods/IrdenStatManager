@@ -4,6 +4,8 @@ require "/scripts/util.lua"
 require "/scripts/timer.lua"
 require "/interface/scripted/irdenstatmanager/irdenutils.lua"
 
+local HEALTH_HOVER_RADIUS = 2
+
 function init()
     player.setProperty("irden_stat_manager_ui_open", false)
     self.standartMovement = 3
@@ -29,6 +31,8 @@ function init()
     self.pointerPosition = { 0, 0 }
 
     self.attackQueue = nil
+    self.healthByPlayer = {}
+    self.healthFightName = nil
 
     message.setHandler("irdenInteractv2", simpleHandler(function(_, data, _)
         if not player.getProperty("irden_stat_manager_ui_open") then
@@ -37,6 +41,26 @@ function init()
         end
         self.attackQueue = self.attackQueue or {}
         table.insert(self.attackQueue, data)
+    end))
+
+    message.setHandler("irden:player:requestData", simpleHandler(function(fightName)
+        if not player.hasActiveQuest("irdeninitiative")
+                or player.getProperty("irdenfightName") ~= fightName then
+            return nil
+        end
+
+        return {
+            currentHealth   =   status.statusProperty("irden:health") or 0,
+            maxHealth       =   status.statusProperty("irden:maxHealth") or 0,
+            currentStamina  =   status.statusProperty("irden:staminaEND") or 0,
+            maxStamina      =   status.statusProperty("irden:maxStaminaEND") or 0,
+            currentMindFuel =   status.statusProperty("irden:staminaINT") or 0,
+            maxMindFuel     =   status.statusProperty("irden:maxStaminaINT") or 0,
+            currentMana     =   status.statusProperty("irden:staminaWIL") or 0,
+            maxMana         =   status.statusProperty("irden:maxStaminaWIL") or 0,
+            phriscalArmour  =   status.statusProperty("irden:armourPhysical") or 0,
+            magicalArmour   =   status.statusProperty("irden:armourMagical") or 0
+        }
     end))
 
     message.setHandler("irden_get_action_queue", localHandler(function()
@@ -90,6 +114,7 @@ function init()
         })
     end))
 
+    requestCombatHealth()
 end
 
 function getPlayers()
@@ -99,26 +124,104 @@ function getPlayers()
     end)
 end
 
+function requestCombatHealth()
+    timers:add(1, function()
+        local fightName = player.getProperty("irdenfightName")
+        if player.isAdmin()
+                and player.getProperty("irden:fight:showPlayerData")
+                and player.hasActiveQuest("irdeninitiative")
+                and type(fightName) == "string"
+                and fightName ~= "" then
+            self.healthFightName = fightName
+            self.healthByPlayer = {}
+
+            local playerIds = world.playerQuery(player.aimPosition(), 50, {
+                withoutEntityId = player.id()
+            })
+            table.insert(playerIds, player.id())
+
+            for _, playerId in ipairs(playerIds) do
+                promises:add(
+                    world.sendEntityMessage(playerId, "irden:player:requestData", fightName),
+                    function(data)
+                        if data and self.healthFightName == fightName then
+                            self.healthByPlayer[playerId] = data
+                        end
+                    end
+                )
+            end
+        else
+            self.healthFightName = nil
+            self.healthByPlayer = {}
+        end
+
+        requestCombatHealth()
+    end)
+end
+
 function drawDrawable(drawable)
     if self.isOpenSB then
         if drawable.image then
             self.drawCanvas:drawImage(drawable.image, vec2.div(drawable.position, interface.scale()), drawable.scale / interface.scale(), drawable.color)
         elseif drawable.line then
             self.drawCanvas:drawLine(vec2.div(drawable.line[1], interface.scale()), vec2.div(drawable.line[2], interface.scale()), drawable.color, drawable.width)
+        elseif drawable.text then
+            self.drawCanvas:drawText(drawable.text, {
+                position = vec2.div(drawable.position, interface.scale()),
+                verticalAnchor = "mid",
+                horizontalAnchor = "mid"
+            }, drawable.fontSize, drawable.color)
         end
     else
-        interface.drawDrawable(drawable, { 0, 0 }, 1)
+        if drawable.text then
+            interface.drawText(drawable.text, drawable.position, drawable.fontSize, drawable.color)
+        else
+            interface.drawDrawable(drawable, { 0, 0 }, 1)
+        end
     end
 end
 
 function update(...)
+    timers:update(...)
+    promises:update()
+
     if self.drawCanvas then
         self.drawCanvas:clear()
     end
 
-    if _ENV["starExtensions"] and starExtensions.version() or self.isOpenSB then
-        if input.bindDown("irden", "ruler") then
-            self.showLevel = self.showLevel ~= 3 and 3 or 0
+    if input and input.bindDown and input.bindDown("irden", "ruler") then
+        self.showLevel = self.showLevel ~= 3 and 3 or 0
+    end
+
+    local fightName = player.getProperty("irdenfightName")
+    if self.healthFightName == fightName
+            and player.isAdmin()
+            and player.getProperty("irden:fight:showPlayerData")
+            and player.hasActiveQuest("irdeninitiative") then
+        local aimPosition = player.aimPosition()
+        for playerId, irdenData in pairs(self.healthByPlayer) do
+            local entityPos = world.entityPosition(playerId)
+            if entityPos and vec2.mag(vec2.sub(aimPosition, entityPos)) <= HEALTH_HOVER_RADIUS then
+                local labels = {
+                    string.format("%s", world.entityName(playerId)),
+                    string.format("================="),
+                    string.format("HP: %.0f / %.0f", irdenData.currentHealth, irdenData.maxHealth),
+                    string.format("Броня: Физ: %.0f / Маг: %.0f", irdenData.phriscalArmour, irdenData.magicalArmour),
+                    string.format("Стамина: %.0f / %.0f", irdenData.currentStamina, irdenData.maxStamina),
+                    string.format("Мыслетопливо: %.0f / %.0f", irdenData.currentMindFuel, irdenData.maxMindFuel),
+                    string.format("Мана: %.0f / %.0f", irdenData.currentMana, irdenData.maxMana)
+                }
+                local labelPosition = camera.worldToScreen(vec2.add(entityPos, { 0, -2 }))
+
+                for index, label in ipairs(labels) do
+                    drawDrawable({
+                        text = label,
+                        position = { labelPosition[1], labelPosition[2] - (index - 1) * 16 },
+                        color = self.numberColor,
+                        fontSize = 8
+                    })
+                end
+            end
         end
     end
 
@@ -252,6 +355,4 @@ function update(...)
             end
         end
     end
-    timers:update(...)
-    promises:update()
 end

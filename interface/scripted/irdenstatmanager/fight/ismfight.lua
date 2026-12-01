@@ -46,3 +46,7 @@ end
 function nextTurn()
   world.sendEntityMessage(player.id(), "irden:fight:turn:next")
 end
+
+function setShowPlayerDetails()
+  player.setProperty("irden:fight:showPlayerData", widget.getChecked("lytCharacter.btnShowPlayerDetails"))
+end

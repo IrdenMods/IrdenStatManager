@@ -19,6 +19,7 @@ function init()
   widget.setButtonEnabled("rgTabs.6", player.isAdmin())
   widget.setVisible("lytCharacter.btnHideStats", player.isAdmin())
   widget.setVisible("lytCharacter.btnEnterFightAsEnemy", player.isAdmin())
+  widget.setVisible("lytCharacter.btnShowPlayerDetails", player.isAdmin())
 
   widget.registerMemberCallback("lytMisc.lytBonuses.lytBaseBonuses.saBonuses.listBonuses", "setBonus", setBonus)
   widget.registerMemberCallback("lytMisc.lytBonuses.lytCustomBonuses.saBonuses.listBonuses", "setBonus", setBonus)
@@ -767,6 +768,9 @@ function changeHp()
     animatedWidgets:add(aPrgCurrentHp:process(oldHP, newValue, 1))
     self.firstDraw = true
   end
+
+  status.setStatusProperty("irden:health", self.irden.currentHp)
+  status.setStatusProperty("irden:maxHealth", maxHp)
   
   local third = maxHp / 3
   local partImage = self.irden.currentHp == maxHp and "" or (self.irden.currentHp >= maxHp and "4" or (self.irden.currentHp == 0 and "0" or (self.irden.currentHp < third and "3" or (self.irden.currentHp > 2 * third and "1" or "2"))))
@@ -1287,6 +1291,9 @@ function setHealthAndArmor()
   widget.setText("lytCharacter.lblPhysArmour", physArmour)
   widget.setText("lytCharacter.lblMagArmour", magArm)
 
+  status.setStatusProperty("irden:armourPhysical", physArmour)
+  status.setStatusProperty("irden:armourMagical", magArm)
+
   local movementBonus = widget.getSelectedData("lytArmory.rgArmour").movementBonus
   world.sendEntityMessage(player.id(), "irdenGetArmourMovement", irdenUtils.getBonusByTag(movementBonus).value + irdenUtils.addBonusToStat(0, "MOVEMENT"))
   changeHp()
@@ -1297,6 +1304,7 @@ end
 function restoreStamina()
   for type, value in pairs(self.irden.crafts) do
     self.irden.crafts[type] = irdenUtils.getMaxStamina(type) or 0
+    status.setStatusProperty("irden:stamina" .. type, self.irden.crafts[type])
     local prgWIdget = AnimatedWidget:bind("lytCharacter.prg" .. type .. "Craft")
     animatedWidgets:add(prgWIdget:process(0, self.irden.crafts[type], 1))
   end
@@ -1304,9 +1312,10 @@ function restoreStamina()
 end
 
 function changeStamina(_, data)
-  local maxStamina = irdenUtils.getMaxStamina(data.type)
+  local staminaType = data.type
+  local maxStamina = irdenUtils.getMaxStamina(staminaType)
   maxStamina = maxStamina ~= 0 and maxStamina or 1
-  local oldValue = self.irden.crafts[data.type]
+  local oldValue = self.irden.crafts[staminaType]
   local newValue
   if data.mode == "add" then
     newValue = math.min(oldValue + 1, maxStamina)
@@ -1314,10 +1323,13 @@ function changeStamina(_, data)
     newValue = math.max(oldValue - 1, 0)
   end
 
-  self.irden.crafts[data.type] = newValue
-  local prgWIdget = AnimatedWidget:bind("lytCharacter.prg" .. data.type .. "Craft")
+  self.irden.crafts[staminaType] = newValue
+  local prgWIdget = AnimatedWidget:bind("lytCharacter.prg" .. staminaType .. "Craft")
   animatedWidgets:add(prgWIdget:process(oldValue / maxStamina, newValue / maxStamina, 0.5))
   widget.setVisible("lytCharacter.imgSerbia", false)
+
+  status.setStatusProperty("irden:stamina" .. staminaType, newValue)
+  status.setStatusProperty("irden:maxStamina" .. staminaType, maxStamina)
 end
 
 function setStamina()
@@ -1327,6 +1339,9 @@ function setStamina()
     local prgWIdget = AnimatedWidget:bind("lytCharacter.prg" .. type .. "Craft")
     self.irden.crafts[type] = math.min(value, maxStamina)
     animatedWidgets:add(prgWIdget:process(1, self.irden.crafts[type] / maxStamina, 0.5))
+
+    status.setStatusProperty("irden:stamina" .. type, self.irden.crafts[type])
+    status.setStatusProperty("irden:maxStamina" .. type, maxStamina)
   end
 end
 
