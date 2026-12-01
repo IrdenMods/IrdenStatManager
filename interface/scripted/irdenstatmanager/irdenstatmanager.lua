@@ -798,7 +798,8 @@ function roll20(_, dice)
     local description = widget.getText("lytCharacter.tbxSkillName")
     sendMessageToServer("statmanager", {
         type = "diceroll",
-        dice = tonumber(widget.getText("lytCharacter.tbxStatRollany")) or 0,
+        dice = tonumber(widget.getText("lytCharacter.tbxStatRollany")) or 20,
+        amount = tonumber(widget.getText("lytCharacter.tbxStatRollAmount")) or 1,
         action = description ~= "" and description,
         source = world.entityName(player.id())
     })
